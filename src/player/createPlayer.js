@@ -9,7 +9,7 @@ export function createPlayer(scene) {
   });
   const playerBall = new THREE.Mesh(ballGeometry, ballMaterial);
 
-  playerBall.position.set(0, 0.9, 0);
+  playerBall.position.set(0, 1.5, 0);
   playerBall.castShadow = true;
   scene.add(playerBall);
 

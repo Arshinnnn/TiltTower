@@ -7,4 +7,6 @@ if (!(gameContainer instanceof HTMLElement)) {
   throw new Error("Could not find the game container.");
 }
 
-createGame(gameContainer);
+createGame(gameContainer).catch((error) => {
+  console.error("Failed to initialize TiltTower.", error);
+});

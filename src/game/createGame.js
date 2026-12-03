@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { createPlayer } from "../player/createPlayer.js";
 
 export function createGame(container) {
   const scene = new THREE.Scene();
@@ -15,7 +16,7 @@ export function createGame(container) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.domElement.setAttribute("aria-label", "Rotating 3D test cube");
+  renderer.domElement.setAttribute("aria-label", "TiltTower 3D player ball");
   container.appendChild(renderer.domElement);
 
   const hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.7);
@@ -25,14 +26,7 @@ export function createGame(container) {
   directionalLight.position.set(3, 4, 5);
   scene.add(directionalLight);
 
-  const cubeGeometry = new THREE.BoxGeometry(1.5, 1.5, 1.5);
-  const cubeMaterial = new THREE.MeshStandardMaterial({
-    color: 0x62a8ff,
-    roughness: 0.45,
-  });
-  const cube = new THREE.Mesh(cubeGeometry, cubeMaterial);
-  cube.rotation.set(0.35, 0.55, 0.1);
-  scene.add(cube);
+  createPlayer(scene);
 
   function resizeRenderer() {
     const width = window.innerWidth;
@@ -46,17 +40,8 @@ export function createGame(container) {
 
   window.addEventListener("resize", resizeRenderer);
 
-  const timer = new THREE.Timer();
-  timer.connect(document);
-
   function animate() {
     requestAnimationFrame(animate);
-    timer.update();
-
-    const deltaSeconds = timer.getDelta();
-    cube.rotation.x += deltaSeconds * 0.3;
-    cube.rotation.y += deltaSeconds * 0.5;
-
     renderer.render(scene, camera);
   }
 

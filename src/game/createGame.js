@@ -1,11 +1,14 @@
 import * as THREE from "three";
+import { ThirdPersonCamera } from "../camera/ThirdPersonCamera.js";
+import { InputController } from "../controls/InputController.js";
+import { VirtualJoystick } from "../controls/VirtualJoystick.js";
+import { LevelCompletion } from "./LevelCompletion.js";
+import { createLevel } from "../level/createLevel.js";
+import { createObstacles } from "../level/createObstacles.js";
+import { createFinishLine } from "../level/createFinishLine.js";
 import { createPlayer } from "../player/createPlayer.js";
+import { PlayerMovementController } from "../player/PlayerMovementController.js";
 import { createPlayerPhysics } from "../player/createPlayerPhysics.js";
-import {
-  createGroundPhysics,
-  GROUND_SIZE,
-  GROUND_TOP,
-} from "../physics/createGroundPhysics.js";
 import { createPhysicsWorld } from "../physics/createPhysicsWorld.js";
 
 export async function createGame(container) {
@@ -18,8 +21,6 @@ export async function createGame(container) {
     0.1,
     100
   );
-  camera.position.set(0, 2.5, 5.5);
-  camera.lookAt(0, 0.4, 0);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -36,22 +37,26 @@ export async function createGame(container) {
   directionalLight.castShadow = true;
   scene.add(directionalLight);
 
-  const groundGeometry = new THREE.PlaneGeometry(GROUND_SIZE, GROUND_SIZE);
-  const groundMaterial = new THREE.MeshStandardMaterial({
-    color: 0x334155,
-    roughness: 0.85,
-  });
-  const groundPlane = new THREE.Mesh(groundGeometry, groundMaterial);
-  groundPlane.rotation.x = -Math.PI / 2;
-  groundPlane.position.y = GROUND_TOP;
-  groundPlane.receiveShadow = true;
-  scene.add(groundPlane);
-
   const playerBall = createPlayer(scene);
+  const followCamera = new ThirdPersonCamera(camera, playerBall);
 
   const physicsWorld = await createPhysicsWorld();
-  await createGroundPhysics(physicsWorld);
+  await createLevel(scene, physicsWorld);
+  await createObstacles(scene, physicsWorld);
+  const finishSensor = await createFinishLine(scene, physicsWorld);
   const playerRigidBody = await createPlayerPhysics(physicsWorld, playerBall);
+  const inputController = new InputController();
+  new VirtualJoystick(container, inputController);
+  const movementController = new PlayerMovementController(
+    playerRigidBody,
+    inputController
+  );
+  const levelCompletion = new LevelCompletion(
+    container,
+    inputController,
+    playerRigidBody
+  );
+  const playerCollider = playerRigidBody.collider(0);
 
   function resizeRenderer() {
     const width = window.innerWidth;
@@ -71,16 +76,25 @@ export async function createGame(container) {
 
   function animate(frameTimeMilliseconds) {
     requestAnimationFrame(animate);
+    const elapsedSeconds =
+      previousFrameTime === null
+        ? 0
+        : Math.min((frameTimeMilliseconds - previousFrameTime) / 1000, 0.1);
 
     if (previousFrameTime !== null) {
-      const elapsedSeconds = Math.min(
-        (frameTimeMilliseconds - previousFrameTime) / 1000,
-        0.1
-      );
       timeAccumulator += elapsedSeconds;
 
       while (timeAccumulator >= fixedTimeStep) {
+        movementController.update(fixedTimeStep);
         physicsWorld.step();
+
+        if (
+          !levelCompletion.isCompleted &&
+          physicsWorld.intersectionPair(playerCollider, finishSensor)
+        ) {
+          levelCompletion.complete();
+        }
+
         timeAccumulator -= fixedTimeStep;
       }
     }
@@ -97,6 +111,7 @@ export async function createGame(container) {
       bodyRotation.w
     );
 
+    followCamera.update(elapsedSeconds);
     renderer.render(scene, camera);
   }
 
